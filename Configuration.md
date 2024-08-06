@@ -194,7 +194,7 @@ In this example we are initilaizing two new code actions that perform chat. One 
 
 *Note that to actually have context in the "Chat with context" action you need to use a Memory Backend that provides context (not the FileStore backend).*
 
-See the [In-Editor Chatting wiki page]() for more information on how in-editor chatting works.
+See the [In-Editor Chatting wiki page](https://github.com/SilasMarvin/lsp-ai/wiki/In%E2%80%90Editor-Chatting) for more information on how in-editor chatting works.
 
 Parameters:
 - **trigger** is a string required to be present to enable the chat code action. It can be left blank and the code action can be used anywhere
