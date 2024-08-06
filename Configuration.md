@@ -3,6 +3,7 @@
 LSP-AI is configured by passing `initializationOptions` to the language server at startup. There are three configurable keys:
 - memory
 - models
+- chat
 - completion
 
 ## Memory
@@ -20,7 +21,7 @@ There will soon be more options that allow for the usage of vector storage backe
 
 ## Models
 
-At server initialization, LSP-AI configures models per the `models` key specification. These models are then used during `textDocument/completion` and `textDocument/generation` requests. 
+At server initialization, LSP-AI configures models per the `models` key specification. These models are then used during `textDocument/completion`, `textDocument/generation` and `textDocument/codeAction` requests. 
 
 There are currently four different types of configurable models:
 - llama.cpp models
@@ -59,7 +60,7 @@ Parameters:
 
 ### Ollama Models
 
-LSP-AI uses the Ollama API over localhost.
+LSP-AI uses the Ollama API.
 ```json
 {
   "models": {
@@ -98,7 +99,7 @@ Using an API provider means parts of your code may be sent to the provider in th
 
 Parameters:
 - **completions_endpoint** is the endpoint for text completion
-- **chat_endpoint** is the endpoint for chat completion
+- **chat_endpoint** is the chat endpoint to use
 - **model** specifies which model to use
 - **auth_token_env_var_name** is the environment variable name to get the authentication token from. See `auth_token` for more authentication options
 - **auth_token** is the authentication token to use. This can be used in place of `auth_token_env_var_name`
@@ -124,7 +125,7 @@ Using an API provider means parts of your code may be sent to the provider in th
 ```
 
 Parameters:
-- **chat_endpoint** is the endpoint for chat completion
+- **chat_endpoint** is the chat endpoint to use
 - **model** specifies which model to use
 - **auth_token_env_var_name** is the environment variable name to get the authentication token from. See `auth_token` for more authentication options
 - **auth_token** is the authentication token to use. This can be used in place of `auth_token_env_var_name`
@@ -156,7 +157,52 @@ Parameters:
 - **auth_token** is the authentication token to use. This can be used in place of `auth_token_env_var_name`
 - **max_requests_per_second** rate limits requests (some editors like to send a lot of completion requests)
 
-## Completion
+## In-Editor Chatting
+
+LSP-AI brings support for chatting directly with models in your editor utilizing code actions.
+
+To enable this provide the `chat` key in the `initializationOptions`. Ensure that the model(s) you specify are instruction tuned.
+
+```json
+{
+  "chat": [
+    {
+      "trigger": "!C",
+      "action_display_name": "Chat",
+      "model": "model1",
+      "parameters": {
+        "max_context": 4096,
+        "max_tokens": 1024,
+        "system": "You are a code assistant chatbot. The user will ask you for assistance coding and you will do you best to answer succinctly and accurately"
+      }
+    },
+    {
+      "trigger": "!CC",
+      "action_display_name": "Chat with context",
+      "model": "model1",
+      "parameters": {
+        "max_context": 4096,
+        "max_tokens": 1024,
+        "system": "You are a code assistant chatbot. The user will ask you for assistance coding and you will do you best to answer succinctly and accurately given the code context:\n\n{CONTEXT}"
+      }
+    }
+  ]
+}
+```
+
+In this example we are initilaizing two new code actions that perform chat. One called "Chat" has a simple prompt that does not include any context from our code base. The second called "Chat with context" has a slightly more complex prompt that will include context from the code base.
+
+*Note that to actually have context in the "Chat with context" action you need to use a Memory Backend that provides context (not the FileStore backend).*
+
+See the [In-Editor Chatting wiki page]() for more information on how in-editor chatting works.
+
+Parameters:
+- **trigger** is a string required to be present to enable the chat code action. It can be left blank and the code action can be used anywhere
+- **action_display_name** is the text displayed in the menu by your editor
+- **model** is the model to use for chatting. Ensure this model is instruction tuned
+- **parameters** are the model a parameters. Refer to the specific model backend you are using for a detailed list of available parameters
+
+## Code Completion
 
 LSP-AI is a language server that provides support for completions. To use this feature, provide a `completion` key in the `initializationOptions`. You can disable completions by leaving out the `completion` key.
 
@@ -173,9 +219,9 @@ The `model` key specifies which model to use during a completion request. The va
 
 The available keys in the `parameters` object depend on the type of model specified and which features you want enabled for the model.
 
-### Chat
+### Instruction
 
-Chat is enabled by supplying the `messages` key in the `parameters` object.
+Instruction is enabled by supplying the `messages` key in the `parameters` object.
 
 ```json
 {
@@ -290,7 +336,41 @@ The other parameters available are dependent on the backend being used.
 
 ## llama.cpp
 
-### FIM
+### In-Editor Chatting
+```json
+{
+  "memory": {
+    "file_store": {}
+  },
+  "models": {
+    "model1": {
+      "type": "llama_cpp",
+      "repository": "QuantFactory/Meta-Llama-3-70B-Instruct-GGUF-v2",
+      "name": "Meta-Llama-3-70B-Instruct-v2.Q5_K_M.gguf",
+      "n_ctx": 6000
+    }
+  },
+  "chat": [
+    {
+      "trigger": "!C",
+      "action_display_name": "Chat",
+      "model": "model1",
+      "parameters": {
+        "max_context": 4096,
+        "max_tokens": 1024,
+        "messages": [
+          {
+            "role": "system",
+            "content": "You are a code assistant chatbot. The user will ask you for assistance coding and you will do you best to answer succinctly and accurately"
+          }
+        ]
+      }
+    }
+  ]
+}
+```
+
+### FIM Code Completion
 ```json
 {
   "memory": {
@@ -319,7 +399,7 @@ The other parameters available are dependent on the backend being used.
 }
 ```
 
-### Chat
+### Instruction Code Completion
 ```json
 {
   "memory": {
@@ -393,7 +473,7 @@ The other parameters available are dependent on the backend being used.
 }
 ```
 
-### Completion
+### Code Completion
 ```json
 {
   "memory": {
@@ -419,7 +499,39 @@ The other parameters available are dependent on the backend being used.
 
 ## Ollama
 
-### FIM
+### In-Editor Chatting
+```json
+{
+  "memory": {
+    "file_store": {}
+  },
+  "models": {
+    "model1": {
+      "type": "ollama",
+      "model": "llama3"
+    }
+  },
+  "chat": [
+    {
+      "trigger": "!C",
+      "action_display_name": "Chat",
+      "model": "model1",
+      "parameters": {
+        "max_context": 4096,
+        "max_tokens": 1024,
+        "messages": [
+          {
+            "role": "system",
+            "content": "You are a code assistant chatbot. The user will ask you for assistance coding and you will do you best to answer succinctly and accurately"
+          }
+        ]
+      }
+    }
+  ]
+}
+```
+
+### FIM Code Completion
 ```json
 {
   "memory": {
@@ -448,7 +560,7 @@ The other parameters available are dependent on the backend being used.
 }
 ```
 
-### Chat
+### Instruction Code Completion
 ```json
 {
   "memory": {
@@ -519,7 +631,7 @@ The other parameters available are dependent on the backend being used.
 }
 ```
 
-### Completion
+### Code Completion
 ```json
 {
   "memory": {
@@ -545,7 +657,41 @@ The other parameters available are dependent on the backend being used.
 
 ## OpenAI Compatible APIs
 
-### Chat
+### In-Editor Chatting
+```json
+{
+  "memory": {
+    "file_store": {}
+  },
+  "models": {
+    "model1": {
+      "type": "open_ai",
+      "chat_endpoint": "https://api.openai.com/v1/chat/completions",
+      "model": "gpt-4o",
+      "auth_token_env_var_name": "OPENAI_API_KEY"
+    }
+  },
+  "chat": [
+    {
+      "trigger": "!C",
+      "action_display_name": "Chat",
+      "model": "model1",
+      "parameters": {
+        "max_context": 4096,
+        "max_tokens": 1024,
+        "messages": [
+          {
+            "role": "system",
+            "content": "You are a code assistant chatbot. The user will ask you for assistance coding and you will do you best to answer succinctly and accurately"
+          }
+        ]
+      }
+    }
+  ]
+}
+```
+
+### Instruction Code Completion
 ```json
 {
   "memory": {
@@ -619,7 +765,7 @@ The other parameters available are dependent on the backend being used.
 }
 ```
 
-### FIM
+### FIM Code Completion
 ```json
 {
   "memory": {
@@ -648,7 +794,7 @@ The other parameters available are dependent on the backend being used.
 }
 ```
 
-### Completion
+### Code Completion
 ```json
 {
   "memory": {
@@ -674,7 +820,36 @@ The other parameters available are dependent on the backend being used.
 
 ## Anthropic Compatible APIs
 
-### Chat
+### In-Editor Chatting
+```json
+{
+  "memory": {
+    "file_store": {}
+  },
+  "models": {
+    "model1": {
+      "type": "anthropic",
+      "chat_endpoint": "https://api.anthropic.com/v1/messages",
+      "model": "claude-3-haiku-20240307",
+      "auth_token_env_var_name": "ANTHROPIC_API_KEY"
+    }
+  },
+  "chat": [
+    {
+      "trigger": "!C",
+      "action_display_name": "Chat",
+      "model": "model1",
+      "parameters": {
+        "max_context": 4096,
+        "max_tokens": 1024,
+        "system": "You are a code assistant chatbot. The user will ask you for assistance coding and you will do you best to answer succinctly and accurately"
+      }
+    }
+  ]
+}
+```
+
+### Instruction Code Completion
 ```json
 {
   "memory": {
@@ -747,7 +922,7 @@ The other parameters available are dependent on the backend being used.
 
 ## Mistral FIM Compatible APIs
 
-### FIM
+### FIM Code Completion
 ```json
 {
   "memory": {
