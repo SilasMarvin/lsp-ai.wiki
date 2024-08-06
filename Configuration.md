@@ -190,7 +190,7 @@ To enable this provide the `chat` key in the `initializationOptions`. Ensure tha
 }
 ```
 
-In this example we are initilaizing two new code actions that perform chat. One called "Chat" has a simple prompt that does not include any context from our code base. The second called "Chat with context" has a slightly more complex prompt that will include context from the code base.
+In this example we are initializing two new code actions that perform chat. One called "Chat" has a simple prompt that does not include any context from our code base. The second called "Chat with context" has a slightly more complex prompt that will include context from the code base.
 
 *Note that to actually have context in the "Chat with context" action you need to use a Memory Backend that provides context (not the FileStore backend).*
 
