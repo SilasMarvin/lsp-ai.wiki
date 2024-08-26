@@ -1,7 +1,7 @@
 # Overview
 
 **tldr for this section:**
-**`{CODE}` and `{CONTEXT}` are keywords in the messages that are replaced by code and context returned from the memory backend. Note that the `file_store` backend always returns an empty context so if you are using the `file_store` backend, do not include the `{CONTEXT}` keyword.**
+**`{CODE}`, `{SELECTED_TEXT}` and `{CONTEXT}` are keywords in the messages that are replaced by code and context returned from the memory backend, and selected text from the user's editor. Note that the `file_store` backend always returns an empty context so if you are using the `file_store` backend, do not include the `{CONTEXT}` keyword.**
 **The `file_store` backend injects `<CURSOR>` in the code at the user's current cursor location.**
 
 There are currently three available prompt formats:
@@ -79,9 +79,14 @@ def fib(n):
         return fib(n-1) + fib(n-2)
 ```
 
-## 2. The `{CODE}` and `{CONTEXT}` Keys Are Replaced
+## 2. The Keys Are Replaced
 
-After the `Prompt` struct is returned from the memory backend, the `{CODE}` and `{CONTEXT}` keywords are replaced in the messages. 
+After the `Prompt` struct is returned from the memory backend, the prompt keys are replaced in the messages.
+
+There are three available prompt keys:
+- **`{CODE}`** - the code prompt for the model. See the section above for what this looks like
+- **`{CONTEXT}`** - the context around the code. This is blank if using the `file_store` backend but populated by a vector search if using the `vector_store` backend.
+- **`{SELECTED_TEXT}`** - the text that was selected when the user performed the action request. This is only populated when performing custom actions.  
 
 Given the following `messages`:
 ```json
@@ -117,64 +122,8 @@ and assuming the same code as in the section above, the `messages` would be tran
 
 ## 3. The Transformer Backend Formats the Messages
 
-After replacing the `{CODE}` and `{CONTEXT}` keys, the messages are passed to the backend for final formatting. Typically, api providers like OpenAI handle this automatically and `messages` are just passed as a key in the JSON body. Some backends like llama.cpp require some manual formatting for which we use built in function like llama.cpp's `llama_chat_apply_template` or [MiniJinja](https://docs.rs/minijinja/latest/minijinja/).
+After replacing the prompt keys, the messages are passed to the backend for final formatting. Typically, api providers like OpenAI handle this automatically and `messages` are just passed as a key in the JSON body. Some backends like llama.cpp require some manual formatting for which we use built in function like llama.cpp's `llama_chat_apply_template` or [MiniJinja](https://docs.rs/minijinja/latest/minijinja/).
 
 # Recommended Prompts
 
-I would love for this section to grow into some best practices and recommendations of good prompts.
-
-For now, the following performs fairly well. Notice that we are utilizing few shot learning. This prompt tends to make models prefer shorter completions.
-```json
-{
-  "messages": [
-    {
-      "role": "system",
-      "content": "Instructions:\n- You are an AI programming assistant.\n- Given a piece of code with the cursor location marked by \"<CURSOR>\", replace \"<CURSOR>\" with the correct code or comment.\n- First, think step-by-step.\n- Describe your plan for what to build in pseudocode, written out in great detail.\n- Then output the code replacing the \"<CURSOR>\"\n- Ensure that your completion fits within the language context of the provided code snippet (e.g., Python, JavaScript, Rust).\n\nRules:\n- Only respond with code or comments.\n- Only replace \"<CURSOR>\"; do not include any previously written code.\n- Never include \"<CURSOR>\" in your response\n- If the cursor is within a comment, complete the comment meaningfully.\n- Handle ambiguous cases by providing the most contextually appropriate completion.\n- Be consistent with your responses."
-    },
-    {
-      "role": "user",
-      "content": "def greet(name):\n    print(f\"Hello, {<CURSOR>}\")"
-    },
-    {
-      "role": "assistant",
-      "content": "name"
-    },
-    {
-      "role": "user",
-      "content": "function sum(a, b) {\n    return a + <CURSOR>;\n}"
-    },
-    {
-      "role": "assistant",
-      "content": "b"
-    },
-    {
-      "role": "user",
-      "content": "fn multiply(a: i32, b: i32) -> i32 {\n    a * <CURSOR>\n}"
-    },
-    {
-      "role": "assistant",
-      "content": "b"
-    },
-    {
-      "role": "user",
-      "content": "# <CURSOR>\ndef add(a, b):\n    return a + b"
-    },
-    {
-      "role": "assistant",
-      "content": "Adds two numbers"
-    },
-    {
-      "role": "user",
-      "content": "# This function checks if a number is even\n<CURSOR>"
-    },
-    {
-      "role": "assistant",
-      "content": "def is_even(n):\n    return n % 2 == 0"
-    },
-    {
-      "role": "user",
-      "content": "{CODE}"
-    }
-  ]
-}
-```
+I would love for this section to grow into some best practices and recommendations of good prompts but we are not there yet. Feel free to contribute!
